@@ -1220,6 +1220,10 @@ void FreeInkDisplay::setRefreshIdleHook(void (*hook)(void* ctx), void* ctx) {
   if (_driver) _driver->setRefreshIdleHook(hook, ctx);
 }
 
+void FreeInkDisplay::requestLongHoldRefresh() {
+  if (_driver) _driver->requestLongHoldRefresh();
+}
+
 void FreeInkDisplay::skipInitialResync() {
   if (_driver) _driver->skipInitialResync();
 }

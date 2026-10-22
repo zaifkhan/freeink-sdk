@@ -305,6 +305,9 @@ class FreeInkDisplay {
   // Physical-pixel rectangle; restore=true removes the overlay from the retained gray image.
   bool displayRetainedGrayscaleOverlay(uint16_t x, uint16_t y, uint16_t w, uint16_t h, bool restore = false);
   void skipInitialResync();
+  // The next full refresh is a long-hold image (sleep/power-off screen); see
+  // PanelDriver::requestLongHoldRefresh().
+  void requestLongHoldRefresh();
   void beginDisplayWork();
   void abortPostRefresh();
   bool postRefreshAborted() const;

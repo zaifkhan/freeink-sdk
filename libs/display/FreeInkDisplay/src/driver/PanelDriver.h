@@ -249,6 +249,11 @@ class PanelDriver {
   // Overlay grayscale masks may follow an inverted B/W page. The masks keep
   // their normal encoding; the facade inverts only B/W frames.
   virtual bool grayscaleWhileInverted() const { return false; }
+  // The next full (corrective) B/W refresh paints an image that will stay on
+  // the glass unpowered for a long time (sleep or power-off screen). Drivers
+  // whose ordinary corrective refresh is non-flashing may use the panel's
+  // balanced flashing waveform for it instead. One-shot; no-op by default.
+  virtual void requestLongHoldRefresh() {}
   // Capture the cancellation generation at the start of a logical UI render.
   // This must happen before CPU-side composition: input arriving while an old
   // frame is being composed must still cancel its optional post-refresh work.
