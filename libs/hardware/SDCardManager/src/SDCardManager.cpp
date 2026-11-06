@@ -78,7 +78,10 @@ bool SDCardManager::begin() {
     return false;
   }
   _dev->clearReadError();
-  if (!_vol.begin(_dev)) {
+  bool volumeOk = _vol.begin(_dev);
+#if FREEINK_DEVICE_PAPERMONO
+  if (!volumeOk) {
+    startupError_ = _dev->hadReadError() ? StartupError::CardCommunicationFailure : StartupError::VolumeMountFailed;
     startupError_ = _dev->hadReadError() ? StartupError::CardCommunicationFailure : StartupError::VolumeMountFailed;
     if (Serial) {
       // Which read failed: the MBR, or the first partition's boot sector.
@@ -105,6 +108,8 @@ bool SDCardManager::begin() {
 }
 
 FsBlockDeviceInterface* SDCardManager::rawBlockDevice() { return _dev; }
+
+bool SDCardManager::setRawTransferSectors(size_t sectors) { return _dev && _dev->setMaxTransferSectors(sectors); }
 
 FsBlockDeviceInterface* SDCardManager::detachFilesystemForRawAccess() {
   if (!initialized || !_dev) return nullptr;

@@ -32,7 +32,8 @@ class UsbMassStorage {
   // Arduino's callback table and capacity stay fixed until reboot. A later
   // different-sized device is rejected with restart guidance; same-size retry
   // remains supported after end() succeeds.
-  bool begin(FsBlockDeviceInterface* dev);
+  // readAhead / readAheadSectors are accepted for source compatibility and ignored.
+  bool begin(FsBlockDeviceInterface* dev, uint8_t* readAhead = nullptr, size_t readAheadSectors = 0);
   // Drain accepted callbacks and flush the card. A failed flush retains the
   // session for a retry; the caller must keep the device alive and avoid reset.
   bool end();
