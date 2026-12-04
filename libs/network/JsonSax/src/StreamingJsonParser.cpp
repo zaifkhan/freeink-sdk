@@ -10,6 +10,7 @@ void StreamingJsonParser::reset() {
   expectingValue = false;
   escaped = false;
   tokenOverflow = false;
+  tokenChunked = false;
   error = false;
   nestingDepth = 0;
   literalLen = 0;
@@ -48,6 +49,7 @@ void StreamingJsonParser::handleScanning(char c) {
     case '"':
       tokenLen = 0;
       tokenOverflow = false;
+  tokenChunked = false;
       if (expectingValue || inArray()) {
         state = State::IN_STRING_VALUE;
       } else {
@@ -118,6 +120,7 @@ void StreamingJsonParser::handleScanning(char c) {
       if ((expectingValue || inArray()) && (c == '-' || (c >= '0' && c <= '9'))) {
         tokenLen = 0;
         tokenOverflow = false;
+  tokenChunked = false;
         appendToken(c);
         state = State::IN_NUMBER;
       }
@@ -297,6 +300,12 @@ void StreamingJsonParser::handleSkipString(char c) {
 }
 
 void StreamingJsonParser::appendToken(char c) {
+  if (state == State::IN_STRING_VALUE && cb.onStringPart != nullptr && tokenLen >= TOKEN_BUF_SIZE - 1) {
+    // Hand the full buffer on and keep reading the same string.
+    cb.onStringPart(cb.ctx, tokenBuf, tokenLen, false);
+    tokenChunked = true;
+    tokenLen = 0;
+  }
   if (tokenLen < TOKEN_BUF_SIZE - 1) {
     tokenBuf[tokenLen++] = c;
   } else {
@@ -312,6 +321,12 @@ void StreamingJsonParser::emitToken() {
       cb.onKey(cb.ctx, tokenBuf, tokenLen);
     }
     state = State::SCANNING;
+  } else if (tokenChunked) {
+    // The closing piece; onString is not called for a string delivered in parts.
+    cb.onStringPart(cb.ctx, tokenBuf, tokenLen, true);
+    tokenChunked = false;
+    state = State::SCANNING;
+    expectingValue = false;
   } else {
     const auto callback = tokenOverflow ? cb.onStringPrefix : cb.onString;
     if (callback) {

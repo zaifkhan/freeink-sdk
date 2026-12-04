@@ -18,6 +18,11 @@ struct JsonCallbacks {
   // string exceeds the fixed token buffer; the prefix may end mid-UTF-8 codepoint.
   // Keys and numbers still reject overflow. Never treat this prefix as a URL or ID.
   void (*onStringPrefix)(void* ctx, const char* value, size_t len) = nullptr;
+  // Optional (PaperMono). Without it a long string goes to onStringPrefix or is dropped. With it,
+  // a string value longer than TOKEN_BUF_SIZE is delivered in pieces: onStringPart runs each time
+  // the buffer fills and once more with `last` set at the closing quote, and onString and
+  // onStringPrefix do NOT run for that value. Strings that fit still arrive through onString only.
+  void (*onStringPart)(void* ctx, const char* part, size_t len, bool last) = nullptr;
 };
 
 class StreamingJsonParser {
@@ -74,6 +79,8 @@ class StreamingJsonParser {
   bool expectingValue;
   bool escaped;
   bool tokenOverflow;
+  // A string value has already handed part of itself to onStringPart.
+  bool tokenChunked;
   bool error;
 
   Container nestingStack[MAX_NESTING];
