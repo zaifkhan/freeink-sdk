@@ -82,11 +82,27 @@ constexpr uint8_t BG_TOPUP_WHITE = 5;
 // activation (see runBootCleanPass()). Repetition demonstrably fades residue
 // on this glass; two extras triple the dose per boot paint at ~300 ms each.
 constexpr uint8_t BOOT_CLEAN_EXTRA_PASSES = 2;
-// Paper Mono's 180-degree mount requires a reversed staging buffer. Keep one
-// controller-worker-owned block in internal RAM: larger bursts cut the Arduino
-// SPI transaction setup count from 94 to 3 per plane without consuming the
-// render task's 8 KB stack.
-DRAM_ATTR uint8_t ROTATE_CHUNK[ROTATE_CHUNK_BYTES];
+// Paper Mono's 180-degree mount requires a reversed staging buffer. Larger
+// bursts cut the Arduino SPI transaction setup count from 94 to 3 per plane
+// without consuming the render task's 8 KB stack. The block lives in PSRAM:
+// SPI.writeBytes() fills the FIFO from the CPU (no DMA) and the framebuffer it
+// reads from is in PSRAM already, so internal RAM keeps 16 KB for Wi-Fi and TLS
+// (a 16 KB internal block here made Miru sync fail with -5 on 2.0.0). A small
+// internal block is the fallback when PSRAM can't be had.
+uint8_t ROTATE_FALLBACK[512];
+
+uint8_t* rotateChunk(uint16_t& capacity) {
+  static uint8_t* chunk = nullptr;
+  if (chunk == nullptr) {
+    chunk = static_cast<uint8_t*>(heap_caps_malloc(ROTATE_CHUNK_BYTES, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+  }
+  if (chunk != nullptr) {
+    capacity = ROTATE_CHUNK_BYTES;
+    return chunk;
+  }
+  capacity = static_cast<uint16_t>(sizeof(ROTATE_FALLBACK));
+  return ROTATE_FALLBACK;
+}
 
 constexpr std::array<uint8_t, 256> makeReverseBitsLut() {
   std::array<uint8_t, 256> lut{};
@@ -308,12 +324,13 @@ void PaperMonoDriver::writePlane(EpdBus& bus, uint8_t command, const uint8_t* da
   // A 180-degree 1-bpp raster rotation is a byte-order reversal plus a bit
   // reversal inside every byte. Stream it in bounded chunks so no second
   // framebuffer is required and keep CS asserted for the whole RAM write.
+  uint16_t capacity = 0;
+  uint8_t* const chunk = rotateChunk(capacity);
   auto txn = bus.beginTxn();
-  for (uint32_t sent = 0; sent < BUFFER_SIZE; sent += ROTATE_CHUNK_BYTES) {
-    const uint16_t count =
-        static_cast<uint16_t>((BUFFER_SIZE - sent) < ROTATE_CHUNK_BYTES ? (BUFFER_SIZE - sent) : ROTATE_CHUNK_BYTES);
-    for (uint16_t i = 0; i < count; ++i) ROTATE_CHUNK[i] = REVERSE_BITS_LUT[data[BUFFER_SIZE - 1 - sent - i]];
-    txn.writeBytes(ROTATE_CHUNK, count);
+  for (uint32_t sent = 0; sent < BUFFER_SIZE; sent += capacity) {
+    const uint16_t count = static_cast<uint16_t>((BUFFER_SIZE - sent) < capacity ? (BUFFER_SIZE - sent) : capacity);
+    for (uint16_t i = 0; i < count; ++i) chunk[i] = REVERSE_BITS_LUT[data[BUFFER_SIZE - 1 - sent - i]];
+    txn.writeBytes(chunk, count);
   }
 }
 
@@ -324,6 +341,8 @@ void PaperMonoDriver::writePlaneWindow(EpdBus& bus, uint8_t command, const uint8
   const uint16_t firstByte = x / 8;
   const uint16_t widthBytes = w / 8;
   uint16_t staged = 0;
+  uint16_t capacity = 0;
+  uint8_t* const chunk = rotateChunk(capacity);
 
   bus.cmd(command);
   auto txn = bus.beginTxn();
@@ -332,14 +351,14 @@ void PaperMonoDriver::writePlaneWindow(EpdBus& bus, uint8_t command, const uint8
     const uint32_t rowBase = static_cast<uint32_t>(sourceY) * WIDTH_BYTES;
     for (uint16_t byteOffset = 0; byteOffset < widthBytes; ++byteOffset) {
       const uint16_t sourceByte = static_cast<uint16_t>(firstByte + widthBytes - 1 - byteOffset);
-      ROTATE_CHUNK[staged++] = REVERSE_BITS_LUT[data[rowBase + sourceByte]];
-      if (staged == ROTATE_CHUNK_BYTES) {
-        txn.writeBytes(ROTATE_CHUNK, staged);
+      chunk[staged++] = REVERSE_BITS_LUT[data[rowBase + sourceByte]];
+      if (staged == capacity) {
+        txn.writeBytes(chunk, staged);
         staged = 0;
       }
     }
   }
-  if (staged > 0) txn.writeBytes(ROTATE_CHUNK, staged);
+  if (staged > 0) txn.writeBytes(chunk, staged);
 }
 
 void PaperMonoDriver::activate(EpdBus& bus, uint8_t control) {
