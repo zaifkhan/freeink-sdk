@@ -93,6 +93,21 @@ constexpr uint8_t GPIO_WAKE_MASK = 0x1F;
 inline void beginBus() {
   Wire.begin(SDA, SCL, I2C_HZ);
   Wire.setTimeOut(4);
+#if defined(FREEINK_DEVICE_PAPERMONO) && FREEINK_DEVICE_PAPERMONO
+  // PaperMono standby lets the PM1 and the IOE1 expander doze on I2C (idle
+  // sleep 1 s). A dozing chip drops the first transaction, so on the first call
+  // of each boot send both a wake signal (an empty write, as M5's own drivers
+  // do) and give them 10 ms before anything is read or written.
+  static bool wokeChips = false;
+  if (!wokeChips) {
+    wokeChips = true;
+    for (const uint8_t addr : {ADDR, static_cast<uint8_t>(0x4F)}) {
+      Wire.beginTransmission(addr);
+      Wire.endTransmission();
+    }
+    delay(10);
+  }
+#endif
   Wire.beginTransmission(ADDR);
   Wire.write(REG_I2C_CFG);
   Wire.write(0x00);

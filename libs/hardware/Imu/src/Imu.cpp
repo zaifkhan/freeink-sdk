@@ -520,6 +520,80 @@ bool Imu::wake() {
   return false;
 }
 
+namespace {
+// Any-motion (Bosch BMI270_SensorAPI: bmi2_defs.h, bmi270.h, set_any_motion_config).
+constexpr uint8_t BMI270_REG_FEAT_PAGE = 0x2F;
+constexpr uint8_t BMI270_REG_FEATURES = 0x30;  // 16 bytes of the selected page
+constexpr uint8_t BMI270_REG_INT1_IO_CTRL = 0x53;
+constexpr uint8_t BMI270_REG_INT_LATCH = 0x55;
+constexpr uint8_t BMI270_REG_INT1_MAP_FEAT = 0x56;
+constexpr uint8_t BMI270_ANY_MOT_PAGE = 1;
+constexpr uint8_t BMI270_ANY_MOT_OFFSET = 0x0C;
+constexpr uint8_t BMI270_INT_ANY_MOT = 0x40;
+constexpr uint8_t BMI270_INT1_OUTPUT_ACTIVE_LOW = 0x08;  // output_en, push-pull, lvl 0
+constexpr uint8_t BMI270_ACC_CONF_LOW_POWER_50HZ = 0x27;  // filter_perf 0, avg4, 50 Hz
+constexpr uint8_t BMI270_PWR_CTRL_ACC = 0x04;
+
+bool bmi270SetAnyMotion(uint8_t addr, bool enable, uint16_t threshold, uint16_t duration) {
+  uint8_t page[16] = {};
+  if (!writeReg(addr, BMI270_REG_FEAT_PAGE, BMI270_ANY_MOT_PAGE)) return false;
+  if (!readRegs(addr, BMI270_REG_FEATURES, page, sizeof(page))) return false;
+  uint8_t* f = page + BMI270_ANY_MOT_OFFSET;
+  if (enable) {
+    // Word 0: duration [12:0], x/y/z select [13..15]. Word 1: threshold [10:0], enable [15].
+    const uint16_t w0 = static_cast<uint16_t>((duration & 0x1FFF) | 0xE000);
+    const uint16_t w1 = static_cast<uint16_t>((f[2] | (f[3] << 8)) & ~0x87FF) | (threshold & 0x07FF) | 0x8000;
+    f[0] = static_cast<uint8_t>(w0 & 0xFF);
+    f[1] = static_cast<uint8_t>(w0 >> 8);
+    f[2] = static_cast<uint8_t>(w1 & 0xFF);
+    f[3] = static_cast<uint8_t>(w1 >> 8);
+  } else {
+    f[3] = static_cast<uint8_t>(f[3] & ~0x80);
+  }
+  return writeRegs(addr, BMI270_REG_FEATURES, page, sizeof(page));
+}
+}  // namespace
+
+bool Imu::armMotionWake(const uint16_t threshold, const uint16_t duration) {
+  const uint8_t addr = addr_;
+  if (!begun_ || addr == 0 || BoardConfig::ACTIVE.sensors.imuType != BoardConfig::ImuType::Bmi270) return false;
+  // Loads the configuration file if needed and leaves advanced power save off,
+  // so the writes below need no gaps.
+  if (!startBmi270(addr)) {
+    powerDownBmi270(addr);
+    return false;
+  }
+  configured_ = true;
+  const bool ok = writeReg(addr, BMI270_REG_PWR_CTRL, BMI270_PWR_CTRL_ACC) &&
+                  writeReg(addr, BMI270_REG_ACC_CONF, BMI270_ACC_CONF_LOW_POWER_50HZ) &&
+                  writeReg(addr, BMI270_REG_INT1_IO_CTRL, BMI270_INT1_OUTPUT_ACTIVE_LOW) &&
+                  writeReg(addr, BMI270_REG_INT_LATCH, 0x00) &&
+                  bmi270SetAnyMotion(addr, true, threshold, duration) &&
+                  writeReg(addr, BMI270_REG_INT1_MAP_FEAT, BMI270_INT_ANY_MOT);
+  if (!ok) {
+    disarmMotionWake();
+    return false;
+  }
+  writeReg(addr, BMI270_REG_PWR_CONF, BMI270_PWR_CONF_POWER_SAVE);
+  sleeping_ = false;
+  return true;
+}
+
+bool Imu::disarmMotionWake() {
+  const uint8_t addr = addr_;
+  if (!begun_ || addr == 0 || BoardConfig::ACTIVE.sensors.imuType != BoardConfig::ImuType::Bmi270) return false;
+  // Not configured: still in its power-on state, nothing armed.
+  if (!bmi270InitOk(addr)) return true;
+  if (!writeReg(addr, BMI270_REG_PWR_CONF, BMI270_PWR_CONF_ACTIVE)) return false;
+  delayMicroseconds(BMI270_POWER_SAVE_WRITE_US);
+  const bool ok = writeReg(addr, BMI270_REG_INT1_MAP_FEAT, 0x00) && writeReg(addr, BMI270_REG_INT1_IO_CTRL, 0x00) &&
+                  bmi270SetAnyMotion(addr, false, 0, 0);
+  const bool down = powerDownBmi270(addr);
+  configured_ = false;  // the next read() or wake() sets accel + gyro up again
+  sleeping_ = false;
+  return ok && down;
+}
+
 }  // namespace freeink
 
 #else  // FREEINK_CAP_IMU — IMU absent.
@@ -530,6 +604,8 @@ bool Imu::hasGyroscope() const { return false; }
 bool Imu::read(Sample&) { return false; }
 bool Imu::sleep() { return false; }
 bool Imu::wake() { return false; }
+bool Imu::armMotionWake(uint16_t, uint16_t) { return false; }
+bool Imu::disarmMotionWake() { return false; }
 }  // namespace freeink
 
 #endif  // FREEINK_CAP_IMU

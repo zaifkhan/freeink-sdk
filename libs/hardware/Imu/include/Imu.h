@@ -44,6 +44,16 @@ class Imu {
   // error; allow for a settling transient before trusting samples.
   bool wake();
 
+  // BMI270 only: the accelerometer alone in low-power mode (50 Hz) with the
+  // any-motion feature driving INT1 low (push-pull, not latched) while the
+  // board moves; gyro off, advanced power save on. For a wake source while the
+  // host sleeps. `threshold` in 0.48828 mg steps (11 bits), `duration` in
+  // 20 ms steps (13 bits); register layout from Bosch's BMI270_SensorAPI
+  // (feature page 1, offset 0x0C; INT1_MAP_FEAT bit 6). False on other parts.
+  bool armMotionWake(uint16_t threshold, uint16_t duration);
+  // Undoes armMotionWake(): INT1 unmapped and off, any-motion off, sensors down.
+  bool disarmMotionWake();
+
  private:
   bool begun_ = false;
   bool sleeping_ = false;

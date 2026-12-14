@@ -1204,7 +1204,9 @@ constexpr BoardProfile PAPER_MONO = {
     800,
     480,
     {15, 14, 16, 17, PIN_UNASSIGNED, 18, PIN_UNASSIGNED},
-    20000000,
+    // 40 MHz display SPI writes, as M5Stack's own driver for this board (M5GFX)
+    // runs it; was 20 MHz. Halves the time to send each frame.
+    40000000,
     {PIN_UNASSIGNED, PIN_UNASSIGNED, PIN_UNASSIGNED, PIN_UNASSIGNED, PIN_UNASSIGNED, false, 0},
     {PIN_UNASSIGNED, PIN_UNASSIGNED, PIN_UNASSIGNED, PIN_UNASSIGNED, 2, 3, PIN_UNASSIGNED, false},
     PIN_UNASSIGNED,
