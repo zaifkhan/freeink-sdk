@@ -11,6 +11,10 @@
 #include "esp_heap_caps.h"
 #include "sdmmc_cmd.h"
 
+#if FREEINK_DEVICE_PAPERMONO
+#include <PaperMonoBoard.h>
+#endif
+
 namespace freeink {
 
 bool SdmmcBlockDevice::begin(const BoardConfig::SdmmcPins& pins) {
@@ -133,6 +137,17 @@ bool SdmmcBlockDevice::begin(const BoardConfig::SdmmcPins& pins) {
     } else if (sdPwr >= 0) {
       digitalWrite(sdPwr, BoardConfig::ACTIVE.sd.powerActiveHigh ? HIGH : LOW);  // keep the rail on
     }
+#if FREEINK_DEVICE_PAPERMONO
+    // Paper Mono's TF rail sits on the IOE1 expander, not sd.powerEnable, so the
+    // power-cycle above never ran there: a card that failed its first attempt was
+    // retried without a reset. Cycle the rail before each retry (the first attempt
+    // runs on the rail SDCardManager just raised).
+    if (attempt > 0 && BoardConfig::isPaperMono()) {
+      freeink::papermono::setSdPower(false);
+      delay(100);
+      freeink::papermono::setSdPower(true);  // includes the power-up settle
+    }
+#endif
     esp_err_t e = sdmmc_card_init(&host, card);
     if (e != ESP_OK && card->csd.capacity == 0) {
       mountErr = e;  // failed before CSD — nothing to read; power-cycle and retry

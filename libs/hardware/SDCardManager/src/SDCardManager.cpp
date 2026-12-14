@@ -37,6 +37,19 @@ bool SDCardManager::begin() {
   // returns, so the public API and consumers are unchanged.
   if (_powerHook) _powerHook();  // board brings up its SD rail (e.g. PMIC) if needed
 #if FREEINK_DEVICE_PAPERMONO
+  // The socket's card-detect switch says straight away when no card is in, so the
+  // mount retries (each power-cycling the card) are skipped and the rail stays off.
+  // An expander that does not answer falls through to the mount as before.
+  {
+    bool present = true;
+    if (freeink::papermono::readSdCardPresent(&present) && !present) {
+      if (Serial) Serial.printf("[%lu] [SD] No card in the TF socket (card detect)\n", millis());
+      startupError_ = StartupError::CardNotDetected;
+      cachedTotalBytes = 0;
+      cachedUsedBytesValid = false;
+      return false;
+    }
+  }
   // Paper Mono's TF rail is switched by the IOE1 expander (PYB_TF_EN), not an
   // ESP GPIO, and the boot bring-up leaves it LOW. Direct call rather than the
   // weak-ref consumer hook, same as EpdBus's Paper Mono path.

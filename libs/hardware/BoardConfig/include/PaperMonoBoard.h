@@ -113,12 +113,23 @@ inline void setEpdReset(bool high) { m5ioe1::write(m5ioe1::PIN_EPD_RESET, high);
 
 // TF-card rail (IOE1 IO14 PYB_TF_EN -> TF_3V3_L3B LDO). configureOutputs()
 // boots it LOW, so the card is unpowered until SDCardManager raises it before
-// the SDMMC mount. 10 ms settle on power-up so the rail is stable before the
-// first CMD0 (same as the touch rail's bring-up).
+// the SDMMC mount. 100 ms settle on power-up so the rail and the card's own
+// start-up are done before the first CMD0 (was 10 ms; M5's demo waits 300 ms).
 inline void setSdPower(bool enabled) {
   ensureBooted();
   m5ioe1::write(m5ioe1::PIN_SD_POWER, enabled);
-  if (enabled) delay(10);
+  if (enabled) delay(100);
+}
+
+// TF socket card-detect switch (IOE1 IO1 PYB_TF_DET, pulled up): LOW = card in,
+// as M5's demo reads it. Returns false when the expander did not answer, so the
+// caller can fall back to trying the mount.
+inline bool readSdCardPresent(bool* present) {
+  ensureBooted();
+  bool high = true;
+  if (!m5ioe1::read(m5ioe1::PIN_TF_DETECT, &high)) return false;
+  *present = !high;
+  return true;
 }
 
 // Touch rail up + reset released so the FT6336 answers its I2C probe. Same
