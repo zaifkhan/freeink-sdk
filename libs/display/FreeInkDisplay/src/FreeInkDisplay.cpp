@@ -1232,6 +1232,10 @@ void FreeInkDisplay::setBootCleanExtraPasses(uint8_t passes) {
   if (_driver) _driver->setBootCleanExtraPasses(passes);
 }
 
+void FreeInkDisplay::setBootCleanPaints(uint8_t paints) {
+  if (_driver) _driver->setBootCleanPaints(paints);
+}
+
 void FreeInkDisplay::beginDisplayWork() {
   if (_driver) _driver->beginDisplayWork();
 }

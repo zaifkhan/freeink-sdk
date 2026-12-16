@@ -308,6 +308,8 @@ class FreeInkDisplay {
   // Extra drive passes per boot paint (Paper Mono: 2 by default). Fewer suits a
   // software restart, where the glass held this firmware's own recent frame.
   void setBootCleanExtraPasses(uint8_t passes);
+  // Caps the remaining boot paints that run those passes (only lowers; after begin()).
+  void setBootCleanPaints(uint8_t paints);
   // The next full refresh is a long-hold image (sleep/power-off screen); see
   // PanelDriver::requestLongHoldRefresh().
   void requestLongHoldRefresh();

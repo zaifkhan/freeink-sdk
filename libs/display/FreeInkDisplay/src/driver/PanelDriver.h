@@ -242,6 +242,9 @@ class PanelDriver {
   // Extra drive passes each boot paint runs to erase residue left on the glass
   // before this boot (drivers without boot cleaning ignore it).
   virtual void setBootCleanExtraPasses(uint8_t passes) { (void)passes; }
+  // Caps how many of the remaining boot paints still run those passes (it only
+  // lowers the count; call it after begin()).
+  virtual void setBootCleanPaints(uint8_t paints) { (void)paints; }
   // Content-polarity hint: true while the facade is rendering inverted (dark
   // background) frames. Differential drivers idle unchanged pixels, so on a
   // dark background the residue of every white->black transition parks in the

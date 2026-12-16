@@ -78,6 +78,9 @@ class PaperMonoDriver final : public PanelDriver {
   // at the first paint. Drive every pixel once instead of diffing.
   void skipInitialResync() override { _needsFull = true; }
   void setBootCleanExtraPasses(uint8_t passes) override { _bootCleanExtraPasses = passes; }
+  void setBootCleanPaints(uint8_t paints) override {
+    if (paints < _bootCleanPaints) _bootCleanPaints = paints;
+  }
   void beginDisplayWork() override;
   void abortPostRefresh() override;
   bool postRefreshAborted() const override;
