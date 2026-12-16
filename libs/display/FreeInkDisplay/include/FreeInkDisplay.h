@@ -305,6 +305,9 @@ class FreeInkDisplay {
   // Physical-pixel rectangle; restore=true removes the overlay from the retained gray image.
   bool displayRetainedGrayscaleOverlay(uint16_t x, uint16_t y, uint16_t w, uint16_t h, bool restore = false);
   void skipInitialResync();
+  // Extra drive passes per boot paint (Paper Mono: 2 by default). Fewer suits a
+  // software restart, where the glass held this firmware's own recent frame.
+  void setBootCleanExtraPasses(uint8_t passes);
   // The next full refresh is a long-hold image (sleep/power-off screen); see
   // PanelDriver::requestLongHoldRefresh().
   void requestLongHoldRefresh();

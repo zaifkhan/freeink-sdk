@@ -1228,6 +1228,10 @@ void FreeInkDisplay::skipInitialResync() {
   if (_driver) _driver->skipInitialResync();
 }
 
+void FreeInkDisplay::setBootCleanExtraPasses(uint8_t passes) {
+  if (_driver) _driver->setBootCleanExtraPasses(passes);
+}
+
 void FreeInkDisplay::beginDisplayWork() {
   if (_driver) _driver->beginDisplayWork();
 }

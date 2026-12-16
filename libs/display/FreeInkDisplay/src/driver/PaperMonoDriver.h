@@ -77,6 +77,7 @@ class PaperMonoDriver final : public PanelDriver {
   // Paper Mono cuts EPD power in deep sleep, so the on-glass state is unknown
   // at the first paint. Drive every pixel once instead of diffing.
   void skipInitialResync() override { _needsFull = true; }
+  void setBootCleanExtraPasses(uint8_t passes) override { _bootCleanExtraPasses = passes; }
   void beginDisplayWork() override;
   void abortPostRefresh() override;
   bool postRefreshAborted() const override;
@@ -142,6 +143,8 @@ class PaperMonoDriver final : public PanelDriver {
   bool _longHoldNext = false;
   // Paints remaining that double-drive to erase dwelled pre-boot residue.
   uint8_t _bootCleanPaints = 0;
+  // Extra drive passes per boot paint; the app lowers it on software restarts.
+  uint8_t _bootCleanExtraPasses = 2;
   bool _lastBwValid = false;
   bool _preparingGray = false;
   bool _panelHasGray = false;

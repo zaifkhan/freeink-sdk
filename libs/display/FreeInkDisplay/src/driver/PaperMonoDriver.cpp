@@ -392,7 +392,8 @@ void PaperMonoDriver::runBootCleanPass(EpdBus& bus, const uint8_t* newPlane, con
   // ordinary update writes both planes fresh.
   if (_bootCleanPaints == 0) return;
   --_bootCleanPaints;
-  for (uint8_t pass = 0; pass < BOOT_CLEAN_EXTRA_PASSES; ++pass) {
+  const uint8_t passes = std::min(_bootCleanExtraPasses, BOOT_CLEAN_EXTRA_PASSES);
+  for (uint8_t pass = 0; pass < passes; ++pass) {
     writePlane(bus, CMD_WRITE_NEW, newPlane);
     writePlane(bus, CMD_WRITE_OLD, oldPlane);
     activate(bus, CTRL_DISPLAY_HOLD_WARM);
