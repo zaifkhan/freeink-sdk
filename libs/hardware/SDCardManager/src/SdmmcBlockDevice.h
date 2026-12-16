@@ -34,6 +34,9 @@ class SdmmcBlockDevice : public FsBlockDeviceInterface {
   // Cap the data clock for the next begin(); 0 = board default (PaperMono tries
   // 40 MHz high speed, then 20 MHz; other boards stay at 20 MHz).
   void setMaxFreqKhz(int khz) { _maxFreqKhz = khz; }
+  // Mount attempts for the next begin(); 0 = the default 4. One attempt on an empty
+  // socket fails at card init without the power-cycled retries.
+  void setMaxAttempts(int attempts) { _maxAttempts = attempts; }
   // Grow (or shrink back) the internal DMA bounce buffer so one SDMMC command can
   // move up to `sectors` sectors. Returns false and keeps the current buffer if
   // the allocation fails. Reset to the default (8) by end()/begin().
@@ -55,6 +58,7 @@ class SdmmcBlockDevice : public FsBlockDeviceInterface {
   static constexpr size_t kDefaultTransferSectors = 8;
   size_t _maxTransferSectors = kDefaultTransferSectors;
   int _maxFreqKhz = 0;
+  int _maxAttempts = 0;
 
   // esp-idf's sdmmc_card_t is a typedef of an anonymous struct, so it can't be
   // forward-declared here (a `struct sdmmc_card_t;` tag is a different, conflicting

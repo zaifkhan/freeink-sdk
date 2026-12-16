@@ -127,7 +127,8 @@ bool SdmmcBlockDevice::begin(const BoardConfig::SdmmcPins& pins) {
   // mounts. Each attempt re-runs card init, which renegotiates the bus speed.
   esp_err_t mountErr = ESP_FAIL;
   bool lastFailureWasCardInit = false;
-  for (int attempt = 0; attempt < 4; attempt++) {
+  const int attempts = _maxAttempts > 0 ? _maxAttempts : 4;
+  for (int attempt = 0; attempt < attempts; attempt++) {
     host.max_freq_khz = (fastKhz > SDMMC_FREQ_DEFAULT && attempt < 2) ? fastKhz : SDMMC_FREQ_DEFAULT;
     if (sdPwr >= 0 && BoardConfig::ACTIVE.sd.powerCycleOnMount) {
       digitalWrite(sdPwr, HIGH);

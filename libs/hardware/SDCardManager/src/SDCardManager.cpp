@@ -38,22 +38,54 @@ bool SDCardManager::begin() {
   if (_powerHook) _powerHook();  // board brings up its SD rail (e.g. PMIC) if needed
 #if FREEINK_DEVICE_PAPERMONO
   // The socket's card-detect switch says straight away when no card is in, so the
-  // mount retries (each power-cycling the card) are skipped and the rail stays off.
-  // An expander that does not answer falls through to the mount as before.
+  // mount retries (each power-cycling the card) are skipped. The switch is read
+  // through the expander on the shared I2C bus, and right after a crash restart one
+  // read has come back "no card" with the card in. So it is read up to 4 times,
+  // 20 ms apart, and one "card in" wins; an expander that never answers falls
+  // through to the full mount as before. When every answer says "no card", one
+  // single-attempt mount still runs: an empty socket fails it at card init (no
+  // retries), and a card that answers gets the full mount below.
+  bool detectSaysEmpty = false;
   {
-    bool present = true;
-    if (freeink::papermono::readSdCardPresent(&present) && !present) {
-      if (Serial) Serial.printf("[%lu] [SD] No card in the TF socket (card detect)\n", millis());
-      startupError_ = StartupError::CardNotDetected;
-      cachedTotalBytes = 0;
-      cachedUsedBytesValid = false;
-      return false;
+    constexpr int DETECT_READS = 4;
+    int emptyReads = 0;
+    for (int i = 0; i < DETECT_READS; ++i) {
+      if (i > 0) delay(20);
+      bool present = true;
+      if (!freeink::papermono::readSdCardPresent(&present)) continue;  // no answer: ask again
+      if (present) {
+        emptyReads = 0;
+        break;
+      }
+      ++emptyReads;
     }
+    detectSaysEmpty = emptyReads > 0;
   }
   // Paper Mono's TF rail is switched by the IOE1 expander (PYB_TF_EN), not an
   // ESP GPIO, and the boot bring-up leaves it LOW. Direct call rather than the
   // weak-ref consumer hook, same as EpdBus's Paper Mono path.
   freeink::papermono::setSdPower(true);
+  if (detectSaysEmpty) {
+    if (!_dev) _dev = new (std::nothrow) freeink::SdmmcBlockDevice();
+    if (_dev) {
+      _dev->end();
+      _dev->setMaxAttempts(1);
+      const bool up = _dev->begin(BoardConfig::ACTIVE.sdmmc);
+      _dev->setMaxAttempts(0);
+      const bool answered = up || _dev->beginError() != freeink::SdmmcBlockDevice::BeginError::CardNotDetected;
+      if (up) _dev->end();  // mounted again below, the normal way
+      if (answered) {
+        if (Serial) Serial.printf("[%lu] [SD] Card detect said empty, but a card answered\n", millis());
+      } else {
+        freeink::papermono::setSdPower(false);
+        if (Serial) Serial.printf("[%lu] [SD] No card in the TF socket (card detect, one mount tried)\n", millis());
+        startupError_ = StartupError::CardNotDetected;
+        cachedTotalBytes = 0;
+        cachedUsedBytesValid = false;
+        return false;
+      }
+    }
+  }
 #endif
   // The SD power-enable (sd.powerEnable) is driven by SdmmcBlockDevice itself, which
   // reproduces the OEM's timed HIGH->LOW power-cycle around each mount attempt — do
