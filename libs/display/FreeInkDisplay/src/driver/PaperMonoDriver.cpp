@@ -77,7 +77,7 @@ constexpr uint16_t SAT_MIN_FRAMES = 12;
 // ride inside the activation kick, so the top-up costs zero extra frames, and
 // at 5 ms a single 1-frame excursion is below the pigment's optical response.
 constexpr uint8_t BG_TOPUP_BLACK = 1;
-constexpr uint8_t BG_TOPUP_WHITE = 5;
+constexpr uint8_t BG_TOPUP_WHITE = 1;  // B381: equal to the black dose, so the top-up nets zero
 // Extra same-direction drive passes each boot paint runs on top of its normal
 // activation (see runBootCleanPass()). Repetition demonstrably fades residue
 // on this glass; two extras triple the dose per boot paint at ~300 ms each.
@@ -599,7 +599,7 @@ bool PaperMonoDriver::runOtpUpdate(EpdBus& bus, const uint8_t* bwTarget, bool fo
   // black-going impulse on static background is a deliberate DC imbalance in
   // the safe direction for a dark background (residue there is always light);
   // the user's corrective cadence rebalances, as with the entry-0 top-up.
-  const uint8_t darkDrive = _darkBackground ? 0xFFu : 0x00u;
+  // B381: the black background is no longer driven again on every update (it could not be balanced).
 #ifdef ENABLE_SERIAL_LOG
   uint32_t changed = 0;
 #endif
@@ -629,7 +629,7 @@ bool PaperMonoDriver::runOtpUpdate(EpdBus& bus, const uint8_t* bwTarget, bool fo
     // choose the opposite of the target so the controller cannot classify it
     // as an unchanged endpoint.
     const uint8_t oldWhite = static_cast<uint8_t>(~oldNonWhite);
-    _sel26[i] = static_cast<uint8_t>(oldWhite | (targetBlack & oldGray) | (targetBlack & darkDrive));
+    _sel26[i] = static_cast<uint8_t>(oldWhite | (targetBlack & oldGray));
   }
   if (changedBits == 0) return false;
 
