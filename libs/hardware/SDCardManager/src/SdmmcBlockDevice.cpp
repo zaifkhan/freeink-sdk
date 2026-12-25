@@ -261,6 +261,10 @@ Sector_t SdmmcBlockDevice::sectorCount() {
   return _card ? static_cast<Sector_t>(static_cast<sdmmc_card_t*>(_card)->csd.capacity) : 0;
 }
 
+bool SdmmcBlockDevice::discardSectors(Sector_t sector, Sector_t count) {
+  return _card && sdmmc_erase_sectors(static_cast<sdmmc_card_t*>(_card), sector, count, SDMMC_ERASE_ARG) == ESP_OK;
+}
+
 }  // namespace freeink
 
 #endif  // FREEINK_SD_SDMMC

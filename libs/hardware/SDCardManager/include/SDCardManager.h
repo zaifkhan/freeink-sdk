@@ -121,6 +121,13 @@ class SDCardManager {
   // owner releases the card. Returns null when unmounted or a checked volume
   // flush fails; a failed flush retains the firmware's mount.
   FsBlockDeviceInterface* detachFilesystemForRawAccess();
+  // Erases the mounted card: one new FAT32 partition (FAT16 below 2 GB) over the
+  // whole card, whatever its size, then mounts it again. Every file is gone, and
+  // every open file must be closed first. With `discardData` the card is also told
+  // to drop the old contents, so they cannot be read back; a card that refuses or
+  // needs over a minute for it is formatted anyway. False when the card could not
+  // be formatted or mounted afterwards.
+  bool format(bool discardData);
   // Call after checked file saves have drained all writers. Flushes volume
   // metadata without dropping the mount; failure leaves the card available.
   bool syncFilesystem();

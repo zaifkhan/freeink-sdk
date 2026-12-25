@@ -6,6 +6,7 @@
 #include <esp_task_wdt.h>
 
 #include <cstring>
+#include <memory>
 #include <new>
 
 #include "SdmmcBlockDevice.h"  // no-op unless FREEINK_SD_SDMMC
@@ -163,6 +164,35 @@ bool SDCardManager::begin() {
 }
 
 FsBlockDeviceInterface* SDCardManager::rawBlockDevice() { return _dev; }
+
+bool SDCardManager::format(const bool discardData) {
+  if (!detachFilesystemForRawAccess()) return false;
+  if (discardData) {
+    // In pieces, so a slow card can be given up on.
+    constexpr Sector_t PIECE = 64UL * 1024 * 1024 / 512;
+    constexpr uint32_t LIMIT_MS = 60000;
+    const Sector_t total = _dev->sectorCount();
+    const uint32_t startedAt = millis();
+    Sector_t done = 0;
+    while (done < total && millis() - startedAt < LIMIT_MS) {
+      const Sector_t count = total - done < PIECE ? total - done : PIECE;
+      if (!_dev->discardSectors(done, count)) break;
+      done += count;
+      delay(1);
+    }
+    if (Serial) {
+      Serial.printf("[%lu] [SD] Old contents dropped: %lu of %lu MB in %lu ms\n", millis(),
+                    static_cast<unsigned long>(done / 2048), static_cast<unsigned long>(total / 2048),
+                    static_cast<unsigned long>(millis() - startedAt));
+    }
+  }
+  bool ok = false;
+  std::unique_ptr<uint8_t[]> sector(new (std::nothrow) uint8_t[512]);
+  std::unique_ptr<FatFormatter> formatter(new (std::nothrow) FatFormatter());
+  if (sector && formatter) ok = formatter->format(_dev, sector.get());
+  if (Serial) Serial.printf("[%lu] [SD] Card format %s\n", millis(), ok ? "done" : "failed");
+  return begin() && ok;
+}
 
 bool SDCardManager::setRawTransferSectors(size_t sectors) { return _dev && _dev->setMaxTransferSectors(sectors); }
 
@@ -382,6 +412,8 @@ bool SDCardManager::begin() {
 // there is nothing to hand out. The build hook (inject_build_flags.py) turns the
 // option on whenever FREEINK_CAP_USB_MSC is set, so the stubs below are what a
 // board that never asked for USB Drive links.
+bool SDCardManager::format(bool) { return false; }  // SDMMC boards only for now
+
 #if USE_BLOCK_DEVICE_INTERFACE || HAS_SDIO_CLASS
 
 FsBlockDeviceInterface* SDCardManager::rawBlockDevice() { return initialized ? sd.card() : nullptr; }

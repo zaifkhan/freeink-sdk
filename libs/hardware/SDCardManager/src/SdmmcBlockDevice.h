@@ -51,6 +51,8 @@ class SdmmcBlockDevice : public FsBlockDeviceInterface {
   bool writeSector(Sector_t sector, const uint8_t* src) override { return writeSectors(sector, src, 1); }
   bool writeSectors(Sector_t sector, const uint8_t* src, size_t ns) override;
   Sector_t sectorCount() override;
+  // Tells the card that these sectors' contents are no longer needed (SD erase).
+  bool discardSectors(Sector_t sector, Sector_t count);
   bool syncDevice() override { return true; }
 
  private:

@@ -65,6 +65,18 @@ inline uint8_t cardErrorCode = 0;
 inline bool blockReadFails = false;
 }  // namespace fakeSd
 
+namespace fakeSd {
+inline bool formatFails = false;
+inline unsigned formats = 0;
+}  // namespace fakeSd
+class FatFormatter {
+ public:
+  bool format(FsBlockDeviceInterface* device, uint8_t* sector) {
+    ++fakeSd::formats;
+    return device && sector && !fakeSd::formatFails;
+  }
+};
+
 class FsVolume;
 class FsFile {
  public:
