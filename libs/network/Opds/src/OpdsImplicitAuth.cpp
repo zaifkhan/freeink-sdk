@@ -2,7 +2,7 @@
 
 #include <OpdsLog.h>
 
-#if defined(FREEINK_NET_WOLFSSL)
+#if defined(FREEINK_NET_WOLFSSL) || defined(FREEINK_NET_MBEDTLS)
 
 #include <Arduino.h>
 #include <OpdsLoginForm.h>

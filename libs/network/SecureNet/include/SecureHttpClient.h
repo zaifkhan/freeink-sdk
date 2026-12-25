@@ -67,8 +67,8 @@ class SecureHttpClient {
   SecureHttpClient(const SecureHttpClient&) = delete;
   SecureHttpClient& operator=(const SecureHttpClient&) = delete;
 
-  // Skip peer verification (SecureClient does likewise). Required today because
-  // the wolfSSL transport has no CA bundle wired up; see setCACert().
+  // Skip peer verification (SecureClient does likewise). Only the wolfSSL
+  // backend needs it, because it has no CA bundle wired up; see setCACert().
   void setInsecure() { _insecure = true; }
   // Bulk download: lend wolfSSL a full-record buffer once the request is sent
   // (see SecureClient::reserveFullRecord()). Applies to https connections.
@@ -131,6 +131,8 @@ class SecureHttpClient {
   // headers out of the heap while the TLS handshake needs its working set. A
   // request that fails on a connection opened here is not sent again.
   bool connect(const AbortCallback& shouldAbort = nullptr) { return ensureConnected(shouldAbort); }
+  // The last request failed because the server's certificate is not trusted.
+  bool certificateRejected() const { return _secure.certificateRejected(); }
 
   void addHeader(const std::string& name, const std::string& value) {
     // Sized once: chained operator+ grows the string by doubling, so a few-KB

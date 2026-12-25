@@ -1,7 +1,7 @@
 {
   "name": "SecureNet",
   "version": "1.0.0",
-  "description": "FreeInk TLS 1.3 networking: a wolfSSL-backed SecureClient and an HTTPClient-compatible SecureHttpClient shim that bypass the precompiled system mbedTLS (which ships TLS 1.3 as empty stubs). Opt-in via -DFREEINK_NET_WOLFSSL=1 plus a wolfSSL lib_dep.",
+  "description": "FreeInk TLS 1.3 networking: a wolfSSL-backed SecureClient and an HTTPClient-compatible SecureHttpClient shim that bypass the precompiled system mbedTLS (which ships TLS 1.3 as empty stubs). Opt-in via -DFREEINK_NET_WOLFSSL=1 plus a wolfSSL lib_dep, or -DFREEINK_NET_MBEDTLS=1 for ESP-IDF's own mbedTLS with certificate checks.",
   "keywords": "tls, tls13, wolfssl, https, network",
   "authors": [{"name": "FreeInk SDK Contributors"}],
   "dependencies": {},

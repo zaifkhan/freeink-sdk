@@ -15,6 +15,7 @@
 
 namespace freeink {
 
+#if !defined(FREEINK_NET_MBEDTLS)
 bool SecureClient::tls13Available() {
 #if defined(FREEINK_NET_WOLFSSL)
   return true;
@@ -22,6 +23,7 @@ bool SecureClient::tls13Available() {
   return false;
 #endif
 }
+#endif
 
 SecureClient::~SecureClient() { stop(); }
 
@@ -206,12 +208,6 @@ void SecureClient::reserveFullRecord() {
 #endif
 }
 
-bool SecureClient::abortRequested() {
-  if (!_shouldAbort || !_shouldAbort()) return false;
-  _aborted = true;
-  return true;
-}
-
 int SecureClient::connect(const char* host, uint16_t port) {
   _aborted = false;
   stop();
@@ -285,7 +281,7 @@ void SecureClient::stop() {
 
 uint8_t SecureClient::connected() { return _connected && _transport.connected(); }
 
-#else  // !FREEINK_NET_WOLFSSL — inert stub so the SDK builds without wolfSSL.
+#elif !defined(FREEINK_NET_MBEDTLS)  // no TLS library: an inert stub so the SDK builds without one
 
 int SecureClient::connect(const char* host, uint16_t port) {
   (void)host; (void)port;
@@ -308,7 +304,12 @@ bool hostResolves(const char* host) {
   return false;
 }
 
-// --- transport-agnostic single-byte helpers (shared) ---
+// --- shared by every backend ---
+bool SecureClient::abortRequested() {
+  if (!_shouldAbort || !_shouldAbort()) return false;
+  _aborted = true;
+  return true;
+}
 size_t SecureClient::write(uint8_t b) { return write(&b, 1); }
 int SecureClient::read() {
   uint8_t b;

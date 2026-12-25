@@ -12,3 +12,6 @@ c++ -std=c++17 -Wall -Wextra -Werror ${CXXFLAGS:-} -DFREEINK_NET_WOLFSSL=1 -fsan
 
 c++ -std=c++17 -Wall -Wextra -Werror ${CXXFLAGS:-} -Istubs -I../../include test_http_headers.cpp -o "$BUILD_DIR/test_http_headers"
 "$BUILD_DIR/test_http_headers"
+
+c++ -std=c++17 -Wall -Wextra -Werror ${CXXFLAGS:-} -I../../include test_home_host.cpp -o "$BUILD_DIR/test_home_host"
+"$BUILD_DIR/test_home_host"

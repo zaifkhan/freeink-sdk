@@ -1,7 +1,7 @@
 {
   "name": "ContentProtection",
   "version": "0.1.0",
-  "description": "Content-protection read path for FreeInk: OCF encryption.xml scan and decrypt-on-read for protected EPUBs, given the content key. Parser-agnostic (works with CrossPoint's Epub or FreeInkBook). Books stay encrypted at rest; decryption is on-read into memory. Opt-in crypto backend via -DFREEINK_CONTENT_WOLFSSL=1 plus a wolfSSL lib_dep.",
+  "description": "Content-protection read path for FreeInk: OCF encryption.xml scan and decrypt-on-read for protected EPUBs, given the content key. Parser-agnostic (works with CrossPoint's Epub or FreeInkBook). Books stay encrypted at rest; decryption is on-read into memory. Opt-in crypto backend via -DFREEINK_CONTENT_WOLFSSL=1 plus a wolfSSL lib_dep, or -DFREEINK_CONTENT_MBEDTLS=1 for ESP-IDF's mbedTLS.",
   "keywords": "epub, ebook, decrypt, protected",
   "authors": [
     {
