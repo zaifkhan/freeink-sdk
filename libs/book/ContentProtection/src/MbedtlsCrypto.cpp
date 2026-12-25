@@ -272,12 +272,24 @@ struct Bundle {
     const auto* pwd = reinterpret_cast<const unsigned char*>(password.data());
     int rc = MBEDTLS_ERR_PKCS12_FEATURE_UNAVAILABLE;
     if (oid.is(kPbeDes3, kPbeDes3Len) || oid.is(kPbeDes2, kPbeDes2Len)) {
-      rc = mbedtls_pkcs12_pbe(&params, MBEDTLS_PKCS12_PBE_DECRYPT,
-                              oid.is(kPbeDes3, kPbeDes3Len) ? MBEDTLS_CIPHER_DES_EDE3_CBC : MBEDTLS_CIPHER_DES_EDE_CBC,
-                              MBEDTLS_MD_SHA1, pwd, password.size(), data.p, data.size(), plain->data());
+      const auto cipher = oid.is(kPbeDes3, kPbeDes3Len) ? MBEDTLS_CIPHER_DES_EDE3_CBC : MBEDTLS_CIPHER_DES_EDE_CBC;
+#if MBEDTLS_VERSION_NUMBER >= 0x03050000  // ESP-IDF leaves out the older two functions
+      size_t length = 0;
+      rc = mbedtls_pkcs12_pbe_ext(&params, MBEDTLS_PKCS12_PBE_DECRYPT, cipher, MBEDTLS_MD_SHA1, pwd, password.size(),
+                                  data.p, data.size(), plain->data(), plain->size(), &length);
+#else
+      rc = mbedtls_pkcs12_pbe(&params, MBEDTLS_PKCS12_PBE_DECRYPT, cipher, MBEDTLS_MD_SHA1, pwd, password.size(),
+                              data.p, data.size(), plain->data());
+#endif
     } else if (oid.is(kPbes2, kPbes2Len)) {
+#if MBEDTLS_VERSION_NUMBER >= 0x03050000
+      size_t length = 0;
+      rc = mbedtls_pkcs5_pbes2_ext(&params, MBEDTLS_PKCS5_DECRYPT, pwd, password.size(), data.p, data.size(),
+                                   plain->data(), plain->size(), &length);
+#else
       rc = mbedtls_pkcs5_pbes2(&params, MBEDTLS_PKCS5_DECRYPT, pwd, password.size(), data.p, data.size(),
                                plain->data());
+#endif
     }
     if (rc == 0) return true;
     if (error->empty()) *error = code("bundle decryption", rc);
