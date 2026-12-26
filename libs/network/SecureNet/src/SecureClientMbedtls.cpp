@@ -180,6 +180,12 @@ int SecureClient::connect(const char* host, uint16_t port) {
 #endif
 }
 
+int SecureClient::connect(IPAddress ip, uint16_t port) {
+  char host[16];
+  snprintf(host, sizeof(host), "%u.%u.%u.%u", ip[0], ip[1], ip[2], ip[3]);
+  return connect(host, port);
+}
+
 size_t SecureClient::write(const uint8_t* buf, size_t size) {
   if (!_connected) return 0;
   const uint32_t deadline = millis() + getTimeout();
