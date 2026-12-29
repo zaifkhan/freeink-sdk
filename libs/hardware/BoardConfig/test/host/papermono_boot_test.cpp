@@ -139,6 +139,22 @@ int main(int argc, char** argv) {
     const unsigned long start = hostMillis;
     assert(!freeink::papermono::enableTouch());
     assert(hostMillis - start < 1200);  // bounded
+  } else if (!strcmp(scenario, "early-epd-power")) {
+    using namespace freeink::papermono;
+    assert(epdSettleMs() == EPD_SETTLE_MS);  // no early start: the full wait
+    assert(startEpdPower() && (expanderOut() & ioe1::PIN_EPD_POWER));
+    hostMillis += 60;
+    setEpdPower(true);  // what EpdBus::begin() does first
+    assert(epdSettleMs() == 40);
+    assert(epdSettleMs() == EPD_SETTLE_MS);  // counts once
+    assert(startEpdPower());
+    hostMillis += 500;
+    assert(epdSettleMs() == 0);
+    assert(startEpdPower());
+    setEpdPower(false);  // the rail went off again: the head start is gone
+    assert(epdSettleMs() == EPD_SETTLE_MS);
+    failExpanderWriteAt = expanderWrites + 1;  // the early write is lost
+    assert(!startEpdPower() && epdSettleMs() == EPD_SETTLE_MS);
   } else {
     fprintf(stderr, "unknown scenario %s\n", scenario);
     return 2;

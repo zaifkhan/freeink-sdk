@@ -19,7 +19,13 @@
 class InputManager {
  public:
   InputManager();
-  void begin();
+  // waitForTouch = false only starts a controller that needs time after its
+  // reset (FT5x06); the caller then runs finishTouchStart() before it first
+  // asks for touch. Other controllers ignore it.
+  void begin(bool waitForTouch = true);
+  // Probes the controller begin(false) started; waits only for what is left of
+  // its start-up time. No-op when nothing is pending. Returns hasTouch().
+  bool finishTouchStart();
   // A4: stop touch and release the shared I2C bus after all other bus users finish.
   bool prepareForDeepSleep();
   uint8_t getState();
@@ -382,6 +388,7 @@ class InputManager {
   uint8_t cstVirtualButtons = 0;
   unsigned long cstLastSample = 0;
   void beginFt5x06();
+  bool probeFt5x06();
   void pollFt5x06(unsigned long now);
   bool ft5x06WriteReg(uint8_t reg, uint8_t value);
   bool ft5x06ReadReg(uint8_t reg, uint8_t* buf, uint8_t len);
@@ -475,6 +482,11 @@ class InputManager {
 #endif
 
   bool touchDataEnabled = false;         // I2C up, controller present
+#if FREEINK_TOUCH_FT5X06
+  bool touchProbeDeferred = false;       // begin(false): leave the probe to finishTouchStart()
+  bool touchProbePending = false;        // powered and out of reset, not probed yet
+  unsigned long touchStartedAt = 0;
+#endif
   bool touchWakeIrqUsable = false;       // INT held in a level mode (touchWakeIrqPin)
 #if FREEINK_TOUCH_TMA525C
   uint8_t piccoMaxContacts = 1;  // GET_SYSINFO-confirmed panel capability

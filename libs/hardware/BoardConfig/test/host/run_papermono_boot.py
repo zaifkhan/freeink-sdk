@@ -9,7 +9,7 @@ here = Path(__file__).resolve().parent
 hardware = here.parents[2]
 stubs = hardware / "BatteryMonitor/test/host/stubs"
 SCENARIOS = ("healthy", "late-expander", "sd-first-late-expander", "missing-expander", "partial-setup-failure",
-             "touch-mode-repair", "failed-read-during-touch", "touch-never-verifies")
+             "touch-mode-repair", "failed-read-during-touch", "touch-never-verifies", "early-epd-power")
 
 with tempfile.TemporaryDirectory(prefix="papermono-boot-") as temporary:
     exe = Path(temporary) / "papermono_boot"

@@ -118,7 +118,12 @@ InputManager::InputManager()
 static constexpr uint32_t METALIO_BOOT_WAIT_MS = 3000;
 #endif
 
-void InputManager::begin() {
+void InputManager::begin(const bool waitForTouch) {
+#if FREEINK_TOUCH_FT5X06
+  touchProbeDeferred = !waitForTouch;
+#else
+  (void)waitForTouch;
+#endif
 #if FREEINK_DEVICE_PICCO
   // pinMode preserves wake interrupt types; a held polled button must not trigger a level ISR.
   if (BoardConfig::isPicco() && BoardConfig::ACTIVE.input.power >= 0) {
@@ -1690,9 +1695,22 @@ void InputManager::beginFt5x06() {
   Wire.setTimeOut(10);
   if (t.irq >= 0) pinMode(t.irq, INPUT_PULLUP);
 
+  touchProbePending = touchProbeDeferred;
+  if (touchProbeDeferred) {
+    touchStartedAt = millis();
+    return;
+  }
+  for (int attempt = 0; attempt < 12; ++attempt) {
+    if (attempt) delay(50);
+    if (probeFt5x06()) break;
+  }
+}
+
+bool InputManager::probeFt5x06() {
+  [[maybe_unused]] const auto& t = BoardConfig::ACTIVE.touch;
   // Match M5GFX Touch_FT5x06::_check_init(): enter working mode, read the
   // chip/firmware/vendor window, then select polling/level interrupt mode.
-  // Retried over ~600 ms: the FT6336 needs up to ~300 ms after a hardware
+  // Retried by the callers over ~600 ms: the FT6336 needs up to ~300 ms after a hardware
   // reset before its I2C interface answers, and on boards where the rail/reset
   // bring-up happens right here (Paper Mono: enableTouch() above) a one-shot
   // probe races the controller's boot and leaves touch dead for the session.
@@ -1700,13 +1718,9 @@ void InputManager::beginFt5x06() {
   // units ACK and serve the whole 0xA3..0xA8 window as zeros, so a vendor-byte
   // check reads as "absent" on a perfectly working controller.
   uint8_t id[6] = {};
-  bool wrMode = false, rdId = false, wrIrq = false;
-  for (int attempt = 0; attempt < 12 && !rdId; ++attempt) {
-    if (attempt) delay(50);
-    wrMode = ft5x06WriteReg(0x00, 0x00);
-    rdId = wrMode && ft5x06ReadReg(0xA3, id, sizeof(id));
-    wrIrq = rdId && ft5x06WriteReg(0xA4, 0x00);
-  }
+  const bool wrMode = ft5x06WriteReg(0x00, 0x00);
+  const bool rdId = wrMode && ft5x06ReadReg(0xA3, id, sizeof(id));
+  const bool wrIrq = rdId && ft5x06WriteReg(0xA4, 0x00);
   touchDataEnabled = wrMode && rdId && wrIrq;
 #ifdef TOUCH_PROBE_DEBUG
 #if FREEINK_DEVICE_PAPERMONO
@@ -1735,8 +1749,26 @@ void InputManager::beginFt5x06() {
       "cipher=0x%02X fw=0x%02X vendor=0x%02X irq=%d\n",
       touchDataEnabled, wrMode, rdId, wrIrq, id[0], id[3], id[5], t.irq);
 #endif
+  return touchDataEnabled;
 }
 #endif  // FREEINK_TOUCH_FT5X06
+
+bool InputManager::finishTouchStart() {
+#if FREEINK_TOUCH_FT5X06
+  if (touchProbePending) {
+    // The same ~600 ms from the reset as begin() allows, and a few tries even
+    // when the caller comes later than that.
+    constexpr unsigned long PATIENCE_MS = 600;
+    constexpr int MIN_TRIES = 5;
+    touchProbePending = false;
+    for (int tries = 1; !probeFt5x06(); ++tries) {
+      if (tries >= MIN_TRIES && millis() - touchStartedAt >= PATIENCE_MS) break;
+      delay(20);
+    }
+  }
+#endif
+  return hasTouch();
+}
 
 #if FREEINK_TOUCH_CST816S
 // CST816S can NACK until the first touch: never gate availability on an ID

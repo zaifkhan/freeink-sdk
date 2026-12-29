@@ -101,12 +101,50 @@ inline bool setRtcWake(bool enabled) {
   return configured;
 }
 
-// EPD rail (IOE1 IO3 -> EPD_3V3_L3B LDO). Power-on settle is EpdBus's own
-// 100 ms delay; power-off gets the reference bring-up's 10 ms.
+// EPD rail (IOE1 IO3 -> EPD_3V3_L3B LDO). The power-on settle is EpdBus's
+// (epdSettleMs()); power-off gets the reference bring-up's 10 ms.
+constexpr unsigned long EPD_SETTLE_MS = 100;
+
+struct EpdEarlyStart {
+  bool on = false;
+  unsigned long atMs = 0;
+};
+
+inline EpdEarlyStart& epdEarlyStart() {
+  static EpdEarlyStart state;
+  return state;
+}
+
 inline void setEpdPower(bool enabled) {
   ensureBooted();
   m5ioe1::write(m5ioe1::PIN_EPD_POWER, enabled);
-  if (!enabled) delay(10);
+  if (!enabled) {
+    epdEarlyStart() = {};
+    delay(10);
+  }
+}
+
+// Raises the EPD rail ahead of EpdBus::begin(), so its settle time runs while
+// the caller does something else (mounting the card). Only counts when the pin
+// reads back high; otherwise EpdBus::begin() raises it and waits in full.
+inline bool startEpdPower() {
+  if (!ensureBooted()) return false;
+  uint16_t out = 0;
+  if (!m5ioe1::write(m5ioe1::PIN_EPD_POWER, true) || !m5ioe1::readReg16(m5ioe1::REG_GPIO_OUT_L, &out) ||
+      (out & m5ioe1::PIN_EPD_POWER) == 0) {
+    return false;
+  }
+  epdEarlyStart() = {true, millis()};
+  return true;
+}
+
+// Settle time EpdBus::begin() still has to wait. An early start counts once.
+inline unsigned long epdSettleMs() {
+  const EpdEarlyStart start = epdEarlyStart();
+  epdEarlyStart() = {};
+  if (!start.on) return EPD_SETTLE_MS;
+  const unsigned long elapsed = millis() - start.atMs;
+  return elapsed >= EPD_SETTLE_MS ? 0 : EPD_SETTLE_MS - elapsed;
 }
 
 inline void setEpdReset(bool high) { m5ioe1::write(m5ioe1::PIN_EPD_RESET, high); }

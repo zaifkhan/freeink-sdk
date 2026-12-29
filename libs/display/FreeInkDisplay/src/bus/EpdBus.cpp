@@ -42,6 +42,14 @@ void boardEpdPower(bool enabled) {
   if (freeink_board_epd_power) freeink_board_epd_power(enabled);
 #endif
 }
+// Wait after boardEpdPower(true): shorter when the board raised the rail early.
+unsigned long boardEpdSettleMs() {
+#if FREEINK_DEVICE_PAPERMONO
+  return freeink::papermono::epdSettleMs();
+#else
+  return 100;
+#endif
+}
 bool boardEpdPowerAvailable() {
 #if FREEINK_DEVICE_METALIO_EINK4
   if (BoardConfig::isMetalioEInk4()) return true;
@@ -169,7 +177,7 @@ void EpdBus::begin(const EpdPins& pins, uint32_t spiHz, BusyPolarity busy, int8_
     delay(100);
   } else if (boardEpdPowerAvailable()) {
     boardEpdPower(true);
-    delay(100);
+    delay(boardEpdSettleMs());
   }
 
   {
